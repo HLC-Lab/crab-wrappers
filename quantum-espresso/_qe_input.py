@@ -66,6 +66,16 @@ def _quoted(value: str, quote: str = "'") -> str:
     return quote + value.replace(quote, quote + quote) + quote
 
 
+def read_prefix(src_text: str) -> str:
+    """The `prefix` a QE input names (the first one outside comments), or QE's default `pwscf`."""
+    pattern = _key_pattern("prefix")
+    for line in src_text.splitlines():
+        match = pattern.search(line[: _comment_start(line)])
+        if match:
+            return match["val"][1:-1].replace(match["val"][0] * 2, match["val"][0]) or "pwscf"
+    return "pwscf"
+
+
 def prepare_input(src_text: str, outdir: str, pseudo_dir, namelist: str) -> str:
     """Return `src_text` with `outdir` (and `pseudo_dir`, when one is given) pointed at new values.
 

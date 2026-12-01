@@ -189,6 +189,12 @@ def _app(kind, tmp_path, text, args="", pseudo_dir=None, input_name="in.in"):
     app.args = args
     if pseudo_dir is not None:
         app.pseudo_dir = str(pseudo_dir)
+    if kind == "ph":
+        # ph.x needs the save folder of a pw.x run (see _test_qe_ph.py); these tests are about the input.
+        pw_outdir = tmp_path / "pw-outdir"
+        for prefix in ("pwscf", "si"):  # the default prefix, and the one test inputs here name
+            (pw_outdir / f"{prefix}.save").mkdir(parents=True, exist_ok=True)
+        app.pw_outdir = str(pw_outdir)
     return app, run_dir
 
 

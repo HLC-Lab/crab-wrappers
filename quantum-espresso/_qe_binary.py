@@ -28,7 +28,8 @@ def pw_from_receipt(receipt):
 
     # source: binary_path = target_dir/bin (CMake install prefix stub)
     # actual build output is at target_dir/build/bin/pw.x
-    if base_path.endswith("bin"):
+    base_path = base_path.rstrip("/") or "/"
+    if os.path.basename(base_path) == "bin":
         base_path = os.path.dirname(base_path)
     return os.path.join(base_path, "build", "bin", "pw.x")
 

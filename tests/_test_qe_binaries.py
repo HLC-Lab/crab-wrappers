@@ -64,7 +64,29 @@ def _launched(app, input_file: str, run_dir: Path) -> str:
     run_dir.mkdir(exist_ok=True)
     app.input_file = input_file
     app.run_dir = str(run_dir)
+    if hasattr(app, "_pw_save_folder"):
+        # ph.x needs the save folder of a pw.x run (see _test_qe_ph.py); these tests are about the binary.
+        outdir = run_dir.parent / "pw-outdir"
+        (outdir / "pwscf.save").mkdir(parents=True, exist_ok=True)
+        app.pw_outdir = str(outdir)
     return app.run_app().split(" < ")[0]
+
+
+def test_source_install_in_a_folder_ending_in_bin_letters_is_not_taken_for_a_bin_folder(tmp_path, receipts):
+    # `robin` ends in "bin" but is the install folder itself, not a `bin` folder inside it.
+    target = tmp_path / "robin"
+    pw = _executable(target / "build" / "bin" / "pw.x")
+    receipts("qe-v7", "source", str(target))
+
+    assert _load("pw", "v7").resolve_binary() == pw
+
+
+def test_source_install_with_a_trailing_slash_on_the_bin_folder(tmp_path, receipts):
+    target = tmp_path / "qe-v7"
+    pw = _executable(target / "build" / "bin" / "pw.x")
+    receipts("qe-v7", "source", str(target / "bin") + "/")
+
+    assert _load("pw", "v7").resolve_binary() == pw
 
 
 @pytest.mark.parametrize("version", VERSIONS)

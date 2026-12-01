@@ -92,6 +92,11 @@ only when every case for it was written or reshaped by hand.
 | `quantum-espresso` (pw and ph, v6 and v7; cp, v7) | 5 | 5 | 0 | 0 |
 | `others` | 40 | 0 | 11 | 29 |
 
+The two `quantum-espresso` ph wrappers count as real because their samples are the application's
+own reference output, but no `ph.x` run has been made on a cluster with them yet: `ph.x` needs the
+`<prefix>.save` folder of a finished `pw.x` run (config key `pw_outdir`), and the wrapper refuses
+to start without it.
+
 ## Contributing
 
 New wrappers and fixes come in as pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md). A

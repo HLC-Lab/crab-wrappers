@@ -13,6 +13,11 @@ from _qe_output import read_total_times  # noqa: E402
 class cp_base(base):
     """Base class for all Quantum ESPRESSO CP (Car-Parrinello) versions."""
 
+    # QE builds often use an MPI without Slurm PMI support (Leonardo's QE module, HPC-X Open MPI,
+    # aborts in MPI_Init under srun: "at least one MPI process is unreachable"); mpirun works.
+    # A receipt's launcher_override or the experiment's `launcher` option can still choose srun.
+    launcher_hint = "mpirun"
+
     @property
     @abstractmethod
     def benchmark_id(self) -> str:
