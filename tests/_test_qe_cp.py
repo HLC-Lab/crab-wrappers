@@ -99,7 +99,7 @@ def test_missing_cp_next_to_pw_is_a_loud_error(tmp_path, receipts, input_file):
     assert str(bindir) in str(excinfo.value)
 
 
-def test_outdir_and_pseudo_dir_point_into_the_run_folder(tmp_path, receipts, input_file):
+def test_outdir_points_into_the_run_folder_and_pseudo_dir_stays_without_a_config(tmp_path, receipts, input_file):
     bindir = tmp_path / "qe" / "bin"
     _executable(bindir / "pw.x")
     cp = _executable(bindir / "cp.x")
@@ -112,4 +112,6 @@ def test_outdir_and_pseudo_dir_point_into_the_run_folder(tmp_path, receipts, inp
     assert command == f"{cp} < {modified}"
     text = modified.read_text()
     assert f"outdir = '{run_dir}/scratch/'" in text
-    assert f"pseudo_dir = '{run_dir}/scratch/pseudo/'" in text
+    # No `pseudo_dir` in the config: the input's own line is left as written, nothing is copied.
+    assert "pseudo_dir = './pseudo/'" in text
+    assert not (run_dir / "scratch" / "pseudo").exists()

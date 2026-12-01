@@ -1,5 +1,4 @@
 import os
-import re
 import shutil
 import sys
 from abc import abstractmethod
@@ -7,6 +6,7 @@ from crab.wrappers.base import base
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from _qe_binary import pw_from_receipt  # noqa: E402
+from _qe_input import build_command, prepare_input, resolve_pseudo_dir  # noqa: E402
 from _qe_output import read_wall_time  # noqa: E402
 
 
@@ -51,21 +51,15 @@ class pw_base(base):
 
         shutil.copy(input_file, os.path.join(run_dir, "original_input.in"))
 
-        target_pseudo_dir = os.path.join(sandbox_dir, "pseudo")
-        if pseudo_dir_source and os.path.exists(pseudo_dir_source):
-            if not os.path.exists(target_pseudo_dir):
-                shutil.copytree(pseudo_dir_source, target_pseudo_dir)
+        # pseudo_dir is read-only for QE: the input points at the configured folder, no copy.
+        pseudo_dir = resolve_pseudo_dir(pseudo_dir_source)
 
+        with open(input_file, 'r') as f_in:
+            source_text = f_in.read()
         modified_in = os.path.join(run_dir, "modified_input.in")
-        with open(input_file, 'r') as f_in, open(modified_in, 'w') as f_out:
-            for line in f_in:
-                if re.match(r'^\s*outdir\s*=', line, re.IGNORECASE):
-                    f_out.write(f"    outdir = '{sandbox_dir}/'\n")
-                elif re.match(r'^\s*pseudo_dir\s*=', line, re.IGNORECASE):
-                    f_out.write(f"    pseudo_dir = '{target_pseudo_dir}/'\n")
-                else:
-                    f_out.write(line)
+        with open(modified_in, 'w') as f_out:
+            f_out.write(prepare_input(source_text, f"{sandbox_dir}/", pseudo_dir, "CONTROL"))
 
         # The binary the engine's pre-flight checked: the config's 'binary', else the receipt.
         binary = self.resolve_binary()
-        return f"{binary} < {modified_in}"
+        return build_command(binary, self.args, modified_in)
