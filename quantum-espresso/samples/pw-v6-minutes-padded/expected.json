@@ -1,5 +1,13 @@
 [
   {
-    "wall_time": 123.05
+    "wall_time": 123.05,
+    "cpu_time": 121.5,
+    "scf_iterations": 6,
+    "converged": 1,
+    "total_energy": -15.84452726,
+    "electrons_wall": 0.12,
+    "c_bands_wall": 0.09,
+    "h_psi_wall": 0.07,
+    "fftw_wall": 0.06
   }
 ]

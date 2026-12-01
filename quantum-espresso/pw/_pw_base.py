@@ -7,7 +7,7 @@ from crab.wrappers.base import base
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from _qe_binary import pw_from_receipt  # noqa: E402
 from _qe_input import build_command, prepare_input, resolve_pseudo_dir  # noqa: E402
-from _qe_output import read_wall_time  # noqa: E402
+from _qe_output import read_pw  # noqa: E402
 
 
 class pw_base(base):
@@ -20,7 +20,19 @@ class pw_base(base):
 
     @property
     def metadata(self) -> list:
-        return [{"name": "wall_time", "unit": "seconds", "conv": 1.0}]
+        # wall_time is the convergence metric; the rest are recorded for analysis. Values the
+        # output does not hold are NaN (see _qe_output.read_pw).
+        return [
+            {"name": "wall_time", "unit": "seconds", "conv": True},
+            {"name": "cpu_time", "unit": "seconds", "conv": False},
+            {"name": "scf_iterations", "unit": "count", "conv": False},
+            {"name": "converged", "unit": "flag", "conv": False},
+            {"name": "total_energy", "unit": "Ry", "conv": False},
+            {"name": "electrons_wall", "unit": "seconds", "conv": False},
+            {"name": "c_bands_wall", "unit": "seconds", "conv": False},
+            {"name": "h_psi_wall", "unit": "seconds", "conv": False},
+            {"name": "fftw_wall", "unit": "seconds", "conv": False},
+        ]
 
     def get_extra_artifacts(self) -> list:
         # The stdout read_data writes below: it is the run's only record of the clock table, and
@@ -33,7 +45,7 @@ class pw_base(base):
         with open(os.path.join(run_dir, "pw.out"), "w") as f_out:
             f_out.write(content)
 
-        return read_wall_time(content, "PWSCF")
+        return read_pw(content)
 
     def get_binary_path(self):
         return pw_from_receipt(self.get_receipt())

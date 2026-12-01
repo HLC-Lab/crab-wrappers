@@ -20,7 +20,7 @@ class ph_base(base):
 
     @property
     def metadata(self) -> list:
-        return [{"name": "wall_time", "unit": "seconds", "conv": 1.0}]
+        return [{"name": "wall_time", "unit": "seconds", "conv": True}]
 
     def read_data(self) -> list:
         content = str(self.stdout)

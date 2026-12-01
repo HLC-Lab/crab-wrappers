@@ -7,7 +7,7 @@ from crab.wrappers.base import base
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from _qe_binary import cp_next_to, pw_from_receipt  # noqa: E402
 from _qe_input import build_command, prepare_input, resolve_pseudo_dir  # noqa: E402
-from _qe_output import read_wall_time  # noqa: E402
+from _qe_output import read_total_times  # noqa: E402
 
 
 class cp_base(base):
@@ -20,7 +20,10 @@ class cp_base(base):
 
     @property
     def metadata(self) -> list:
-        return [{"name": "wall_time", "unit": "seconds", "conv": 1.0}]
+        return [
+            {"name": "wall_time", "unit": "seconds", "conv": True},
+            {"name": "cpu_time", "unit": "seconds", "conv": False},
+        ]
 
     def get_extra_artifacts(self) -> list:
         # The stdout read_data writes below: the run's only record of the clock table, and it
@@ -33,7 +36,7 @@ class cp_base(base):
         with open(os.path.join(run_dir, "cp.out"), "w") as f_out:
             f_out.write(content)
 
-        return read_wall_time(content, "CP")
+        return read_total_times(content, "CP")
 
     def get_binary_path(self):
         # The receipt is shared with pw and points at pw.x; cp.x sits next to it.

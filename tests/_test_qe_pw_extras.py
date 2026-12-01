@@ -28,7 +28,8 @@ def test_pw_out_is_written_and_listed_as_artifact(version, tmp_path):
     app = _load(version)
     app.run_dir = str(tmp_path)
     app.stdout = SAMPLE.read_text()
-    assert app.read_data() == [{"wall_time": 16.7}]
+    rows = app.read_data()
+    assert len(rows) == 1 and rows[0]["wall_time"] == 16.7
     assert app.get_extra_artifacts() == ["pw.out"]
     for pattern in app.get_extra_artifacts():
         assert (tmp_path / pattern).read_text() == app.stdout
