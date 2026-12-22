@@ -10,19 +10,35 @@ permissions:
 jobs:
   wrappers:
     name: CRAB ${{ matrix.crab_ref }}, Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         crab_ref: [develop, sbatchman]
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
+      # A branch build tests the newest CRAB on purpose. A release tag tests the CRAB release of the
+      # same version when there is one, so re-running a tag's build gives the same answer.
+      - name: Pick the CRAB version (${{ matrix.crab_ref }})
+        env:
+          LINE: ${{ matrix.crab_ref }}
+        run: |
+          ref="$LINE"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            if [ "$LINE" = sbatchman ]; then tag="$tag+sbatchman"; fi
+            if git ls-remote --exit-code --tags https://github.com/HLC-Lab/CRAB.git "refs/tags/$tag" > /dev/null; then
+              ref="$tag"
+            fi
+          fi
+          echo "Testing against CRAB $ref"
+          echo "CRAB_REF=$ref" >> "$GITHUB_ENV"
       - name: Install CRAB ${{ matrix.crab_ref }}
-        run: pip install "git+https://github.com/HLC-Lab/CRAB.git@${{ matrix.crab_ref }}"
+        run: pip install "git+https://github.com/HLC-Lab/CRAB.git@$CRAB_REF"
       - name: Every wrapper loads (CRAB ${{ matrix.crab_ref }}, Python ${{ matrix.python-version }})
         run: |
           CRAB_PATH_WRAPPERS="$PWD" crab wrappers list --json > wrappers.json
