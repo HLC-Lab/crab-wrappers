@@ -1,5 +1,10 @@
 import os
+import re
 from crab.wrappers.base import base
+
+# One round of the ebb pattern: "size: 1024, round 0: num: 4 average: 12.5 us (78.1 MiB/s)".
+ROUND_START = re.compile(r"\s*size:\s*\d+,")
+ROUND = re.compile(ROUND_START.pattern + r"\s*round\s+\d+:\s*num:\s*\d+\s+average:\s*(\S+)\s+us\s+\((\S+)\s+MiB/s\)")
 
 class app(base):
     metadata = [
@@ -10,19 +15,18 @@ class app(base):
     def get_binary_path(self):
         return os.environ["CRAB_ROOT"] + "/src/netgauge-2.4.6/netgauge"
     
-    # how to extract the data
-    # Returns rows: one dict per measurement, keyed by metric name
-    def read_data(self):  
-        out_string = self.stdout
-        out_lines = out_string.split('\n')
-        names = [m['name'] for m in self.metadata]
+    # Returns rows: one dict per round, keyed by metric name. The header, the "bucket data"
+    # section and its final average are not measurements.
+    def read_data(self):
         rows = []
-        for line in out_lines[2:-4]:
-            data_string = line.split(':')[-1]
-            data_list = data_string.split(' ')
-            data1 = float(data_list[1])
-            data2 = float(data_list[3][1:])
-            rows.append(dict(zip(names, [data1, data2])))
+        for line in self.stdout.splitlines():
+            match = ROUND.match(line)
+            if match:
+                rows.append({'Avg-Duration': float(match.group(1)), 'EBB': float(match.group(2))})
+            elif ROUND_START.match(line):
+                raise ValueError(f"malformed netgauge round line: {line.strip()!r}")
+        if not rows:
+            raise ValueError("no 'size: ..., round ...' lines in the netgauge output (the run did not finish?)")
         return rows
 
     def get_bench_name(self):

@@ -1,9 +1,12 @@
 import os
+import re
 import shlex
 from crab.wrappers.base import base, sizeof_fmt
 
 # First TCP port for the per-device connections; device i uses FIRST_PORT + i.
 FIRST_PORT = 18515
+# Samples dropped at the start of each device's run.
+WARMUP = 10
 
 
 def ib_devices():
@@ -28,39 +31,43 @@ class app(base):
         binary = shlex.quote(self.resolve_binary())
         launches = [
             f"({binary} --perform_warm_up --ib-dev={shlex.quote(dev)} --report_gbits -t 1 -F -U"
-            f" -p {FIRST_PORT + i} {self.args} > ib_send_lat{i} 2>&1) &"
+            f" -p {FIRST_PORT + i} {self.args} > ib_send_lat{i} 2>&1) & pids=\"$pids $!\";"
             for i, dev in enumerate(ib_devices())
         ]
-        return "bash -c " + shlex.quote(" ".join(launches) + " wait")
+        # A plain `wait` always returns 0: wait on each one, so a failed device fails the run.
+        script = "pids=; " + " ".join(launches) + " rc=0; for p in $pids; do wait $p || rc=$?; done; exit $rc"
+        return "bash -c " + shlex.quote(script)
 
     def read_data(self):  # return rows: one dict per sample, keyed by metric name
-        files = [os.path.join(self.run_dir, f"ib_send_lat{i}") for i in range(len(ib_devices()))]
+        devices = ib_devices()
+        samples = [self._device_samples(f"ib_send_lat{i}") for i in range(len(devices))]
+        counts = [len(values) for values in samples]
+        if len(set(counts)) != 1:
+            per_device = ", ".join(f"{dev}: {n}" for dev, n in zip(devices, counts))
+            raise ValueError(f"the devices have different sample counts ({per_device}): one run did not finish?")
 
-        samples = []
-        for path in files:
-            start = False
-            i = 0
-            warmup = 10
-            with open(path) as file:
-                lines = file.readlines()
-                samples_rank = []
-                for line in lines:
-                    line_clean = line.strip()
-                    if line_clean == "#, usec":
-                        start = True
-                        continue
-                    if start and not line_clean.startswith("---"):
-                        if i >= warmup:
-                            time = line_clean.split(",")[1].strip()
-                            samples_rank += [float(time)]
-                        i += 1
-                    else:
-                        start = False
-            samples += [samples_rank]
+        # One row per iteration: the slowest device.
+        return [{"time": max(row)} for row in zip(*samples)]
 
-        # Use zip(*samples) to avoid IndexError when devices have unequal sample counts
-        names = [m['name'] for m in self.metadata]
-        return [dict(zip(names, [max(row)])) for row in zip(*samples)]
+    def _device_samples(self, name):
+        """The latencies in one device's output file, without the first WARMUP ones."""
+        values = []
+        started = False
+        with open(os.path.join(self.run_dir, name)) as file:
+            for line in file:
+                line = line.strip()
+                if line == "#, usec":
+                    started = True
+                elif line.startswith("---"):
+                    started = False
+                elif started and line:
+                    match = re.fullmatch(r"\d+,\s*(\S+)", line)
+                    if not match:
+                        raise ValueError(f"{name}: malformed sample line {line!r}")
+                    values.append(float(match.group(1)))
+        if len(values) <= WARMUP:
+            raise ValueError(f"{name} has {len(values)} samples, expected more than {WARMUP} (the run did not finish?)")
+        return values[WARMUP:]
 
     def get_bench_name(self):
         return "ib_send_lat"

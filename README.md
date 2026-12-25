@@ -90,7 +90,7 @@ only when every case for it was written or reshaped by hand.
 | `blink` | 38 | 3 | 2 | 33 |
 | `graph500` | 1 | 0 | 1 | 0 |
 | `quantum-espresso` (pw and ph, v6 and v7; cp, v7) | 5 | 5 | 0 | 0 |
-| `others` | 40 | 0 | 11 | 29 |
+| `others` | 40 | 0 | 17 | 23 |
 
 The two `quantum-espresso` ph wrappers count as real because their samples are the application's
 own reference output, but no `ph.x` run has been made on a cluster with them yet: `ph.x` needs the

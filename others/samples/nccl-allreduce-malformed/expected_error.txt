@@ -1,0 +1,1 @@
+malformed nccl-tests result row

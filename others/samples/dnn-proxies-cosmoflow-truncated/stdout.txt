@@ -1,0 +1,1 @@
+Rank = 0, world_size = 8, model_shards = 4, data_shards = 2, total_params = 9437184, global_batch_size = 16. 

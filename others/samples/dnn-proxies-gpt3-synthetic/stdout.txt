@@ -1,0 +1,1 @@
+1F1B: Rank = 0, world_size = 8, layers = 24, stages = 2, acc_step = 2, total_params = 40 B, global batch = 8, GPT-3 DP-MP-PP runtime for each iteration = 1.234567 s

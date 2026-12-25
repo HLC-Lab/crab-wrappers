@@ -41,8 +41,9 @@ def test_cuda_aware_without_crab_system_has_no_select_prefix(crab_root):
     assert wrapper.get_path("a2a_CudaAware") == f"{crab_root}/src/microbench-gpu/bin/a2a_CudaAware"
 
 
-def test_cuda_aware_on_leonardo_selects_the_nic(crab_root, monkeypatch):
-    monkeypatch.setenv("CRAB_SYSTEM", "leonardo")
+@pytest.mark.parametrize("system", ["leonardo", "leonardo_gpu"])
+def test_cuda_aware_on_leonardo_selects_the_nic(system, crab_root, monkeypatch):
+    monkeypatch.setenv("CRAB_SYSTEM", system)
     wrapper = _load("others/gpubench-a2a-nccl.py")
     base = f"{crab_root}/src/microbench-gpu"
     assert wrapper.get_path("a2a_CudaAware") == f"{base}/select_nic_leonardo {base}/bin/a2a_CudaAware"

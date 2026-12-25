@@ -1,0 +1,1 @@
+MoEs: Rank = 0, world_size = 8, layers = 24, stages = 2, num_moe = 4, acc_step = 2, total_params = 40 B, global batch = 8, GPT-3 DP-MoE-PP runtime for each iteration = 1.654321 s

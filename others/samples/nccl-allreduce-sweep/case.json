@@ -1,0 +1,1 @@
+{"wrapper": "nccl-allreduce.py", "args": "-b 524288 -e 1048576 -g 1 -c 0", "source": "synthetic"}

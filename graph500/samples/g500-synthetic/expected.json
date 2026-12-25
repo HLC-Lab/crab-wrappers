@@ -2,7 +2,6 @@
   {
     "graph_generation": 0.512,
     "construction": 0.231,
-    "redistribution_time": 0.044,
     "min_time": 0.0101,
     "q1_time": 0.0105,
     "median_time": 0.0108,

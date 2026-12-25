@@ -33,11 +33,6 @@ blink/stencil/stencil_2d_nb.py
 blink/tagmatch/tagmatch_nb.py
 blink/tools/checker.py
 blink/tools/null_dummy.py
-others/dnn-proxies-cosmoflow.py
-others/dnn-proxies-dlrm.py
-others/dnn-proxies-gpt3.py
-others/dnn-proxies-gpt3_moe.py
-others/dnn-proxies-resnet_scal.py
 others/gpubench-a2a-baseline.py
 others/gpubench-a2a-cudaaware.py
 others/gpubench-a2a-nccl.py
@@ -61,4 +56,3 @@ others/gpubench-pp-nvlink.py
 others/ib_send_lat.py
 others/nccl-alltoall.py
 others/nccl-sendrecv.py
-others/netgauge.py

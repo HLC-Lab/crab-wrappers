@@ -1,0 +1,1 @@
+# Info:   (0): Netgauge v2.4.6 MPI enabled (P=4, threadlevel=0) (-m mpi -x ebb -s 1048576-1048576 )
