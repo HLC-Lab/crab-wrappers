@@ -28,6 +28,26 @@ class gpubench(base):
         names = [m['name'] for m in self.metadata]
         return [dict(zip(names, row)) for row in tmp_data]
 
+    def read_comm_rows(self):
+        """The rows of the comm benchmarks: "# <seconds> <seconds>"; other "#" lines are messages."""
+        names = [m['name'] for m in self.metadata]
+        rows = []
+        for line in self.stdout.splitlines():
+            if not line.startswith("#"):
+                continue
+            fields = line[1:].split()
+            try:
+                first = float(fields[0])
+            except (IndexError, ValueError):
+                continue
+            try:
+                rows.append(dict(zip(names, [first, float(fields[1])])))
+            except (IndexError, ValueError) as exc:
+                raise ValueError(f"malformed result line: {line!r}") from exc
+        if not rows:
+            raise ValueError("no '#' result lines in the output (the run did not finish?)")
+        return rows
+
     def get_bench_input(self):
         args_fields = self.args.split(" ")
         pos = args_fields.index("-x") + 1

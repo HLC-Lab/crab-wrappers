@@ -263,6 +263,40 @@ def test_netgauge_refuses_a_value_that_is_not_finite(value):
         _load(NETGAUGE, _netgauge(1, [1.2, value])).read_data()
 
 
+# --- AMG, Ember and gpubench comm
+
+NOISY = [
+    ("others/amg.py", "amg-synthetic"),
+    ("others/ember-halo3d.py", "ember-halo3d-synthetic"),
+    ("others/ember-pingpong.py", "ember-pingpong-synthetic"),
+    ("others/gpubench-comm-nccl.py", "gpubench-comm-nccl-synthetic"),
+    ("others/gpubench-comm-cudaaware.py", "gpubench-comm-cudaaware-synthetic"),
+]
+
+
+@pytest.mark.parametrize("wrapper, case", NOISY)
+def test_messages_around_the_results_change_nothing(wrapper, case):
+    text = _sample(f"others/samples/{case}")
+    noise = "[1700000000.1] [node01:1] UCX  WARN  no active messages\n# a comment\nsrun: warning: 2 to 1\n"
+    assert _load(wrapper, noise + text + noise).read_data() == _load(wrapper, text).read_data()
+
+
+def test_amg_names_the_phase_without_a_time():
+    text = _sample("others/samples/amg-synthetic").replace("wall clock time = 1.382210", "")
+    with pytest.raises(ValueError, match="no wall clock time for: BoomerAMG Setup "):
+        _load("others/amg.py", text).read_data()
+
+
+def test_ember_refuses_a_cut_result_line():
+    with pytest.raises(ValueError, match="2 fields, expected 3"):
+        _load("others/ember-halo3d.py", "# Time\n 0.41 19200.0\n").read_data()
+
+
+def test_gpubench_comm_refuses_a_cut_result_line():
+    with pytest.raises(ValueError, match="malformed"):
+        _load("others/gpubench-comm-nccl.py", "# 0.1 0.2\n# 0.1\n").read_data()
+
+
 # --- ib_send_lat
 
 IB = "others/ib_send_lat.py"

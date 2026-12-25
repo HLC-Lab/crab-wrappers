@@ -1,8 +1,12 @@
 import sys
 import os
+import re
 sys.path.append(os.path.dirname(__file__))
 
 from crab.wrappers.base import base
+
+# The phases AMG times, in `metadata` order. Each title is followed by its "wall clock time" line.
+PHASES = ("Spatial Operator", "IJ Vector Setup", "BoomerAMG Setup", "BoomerAMG Solve")
 
 
 class app(base):  
@@ -22,11 +26,21 @@ class app(base):
             return os.environ[env_name]
 
     def read_data(self):  # return rows: one dict per sample, keyed by metric name
-        lines = self.stdout.split('\n')
-        if len(lines) < 45:
-            raise ValueError(f"AMG output has {len(lines)} lines, expected at least 45 (the run did not finish?)")
-        lines = lines[11], lines[22], lines[31], lines[44]
-        data = [float(x.split(' ')[-2]) for x in lines]
+        times = {}
+        phase = None
+        for line in self.stdout.splitlines():
+            title = line.strip().removesuffix(":")
+            if title in PHASES:
+                phase = title
+                continue
+            match = re.match(r"\s*wall clock time\s*=\s*(\S+)\s+seconds\s*$", line)
+            if match and phase:
+                times[phase] = float(match.group(1))
+                phase = None
+        missing = [name for name in PHASES if name not in times]
+        if missing:
+            raise ValueError(f"AMG output has no wall clock time for: {', '.join(missing)} (the run did not finish?)")
+        data = [times[name] for name in PHASES]
         data += [sum(data)]
         names = [m['name'] for m in self.metadata]
         return [dict(zip(names, data))]

@@ -17,14 +17,7 @@ class app(gpubench):
         return "gpubench comm CudaAware"
     
     def read_data(self):
-        output = self.stdout
-        lines = output.split('\n')
-        lines = [x for x in lines if x.startswith("#")]
-        if not lines:
-            raise ValueError("no '#' result lines in the output (the run did not finish?)")
-        tmp_data = [[float(x.split(' ')[1]), float(x.split(' ')[2])] for x in lines]
-        names = [m['name'] for m in self.metadata]
-        return [dict(zip(names, row)) for row in tmp_data]
+        return self.read_comm_rows()
 
     def get_bench_input(self):
         return ""
