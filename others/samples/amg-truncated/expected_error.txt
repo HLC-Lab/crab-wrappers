@@ -1,1 +1,1 @@
-expected at least 45
+no wall clock time for: BoomerAMG Setup, BoomerAMG Solve
