@@ -1,0 +1,1 @@
+{"wrapper": "netgauge.py", "args": "-m mpi -x ebb -s 1048576-1048576", "source": "synthetic"}

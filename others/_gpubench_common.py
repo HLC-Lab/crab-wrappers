@@ -9,11 +9,12 @@ class gpubench(base):
 
     def get_path(self, name):
         p = ""
-        sys = os.environ.get("CRAB_SYSTEM", "")
-        if "CudaAware" in name and (sys == "alps" or sys == "lumi"):
-            p += os.environ["CRAB_ROOT"] + "/src/microbench-gpu/select_gpu_" + sys + " "
-        elif "CudaAware" in name and (sys == "leonardo"):
-            p += os.environ["CRAB_ROOT"] + "/src/microbench-gpu/select_nic_" + sys + " "
+        # A preset variant (leonardo_gpu) uses the scripts of its cluster (leonardo).
+        system = os.environ.get("CRAB_SYSTEM", "").split("_")[0]
+        if "CudaAware" in name and (system == "alps" or system == "lumi"):
+            p += os.environ["CRAB_ROOT"] + "/src/microbench-gpu/select_gpu_" + system + " "
+        elif "CudaAware" in name and (system == "leonardo"):
+            p += os.environ["CRAB_ROOT"] + "/src/microbench-gpu/select_nic_" + system + " "
         p += os.environ["CRAB_ROOT"] + "/src/microbench-gpu/bin/" + name
         return p
     

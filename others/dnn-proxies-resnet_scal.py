@@ -1,23 +1,11 @@
 import os
-from crab.wrappers.base import base, sizeof_fmt
+import sys
+sys.path.append(os.path.dirname(__file__))
+from _dnn_common import dnnproxy
 
-class app(base):  
-    metadata = [
-        {'name': 'avg-iteration-runtime', 'unit': 's', 'conv': True},
-    ]
-
+class app(dnnproxy):
     def get_binary_path(self):
         return os.environ["CRAB_ROOT"] + "/src/dnn-proxies/bin/resnet_scal"
-    
-    def read_data(self):
-        output = self.stdout
-        lines = output.split('\n')
-        outline = lines[-2]
-        names = [m['name'] for m in self.metadata]
-        return [dict(zip(names, [float(outline.split(" ")[-2])]))]
 
     def get_bench_name(self):
         return "Resnet152"
-    
-    def get_bench_input(self):
-        return ""

@@ -1,0 +1,20 @@
+[
+  {
+    "size": 524288,
+    "time-oop": 30.1,
+    "algbw-oop": 17.42,
+    "busbw-oop": 17.42,
+    "time-ip": 29.8,
+    "algbw-ip": 17.59,
+    "busbw-ip": 17.59
+  },
+  {
+    "size": 1048576,
+    "time-oop": 46.01,
+    "algbw-oop": 22.79,
+    "busbw-oop": 22.79,
+    "time-ip": 45.12,
+    "algbw-ip": 23.24,
+    "busbw-ip": 23.24
+  }
+]

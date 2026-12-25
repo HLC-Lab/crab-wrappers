@@ -1,0 +1,7 @@
+# Info:   (0): Netgauge v2.4.6 MPI enabled (P=4, threadlevel=0) (-m mpi -x ebb -s 1-1048576 )
+size: 1, round 0: num: 4 average: 1.200000 us (15.894572 MiB/s)
+size: 1, round 1: num: 4 average: 1.250000 us (15.258789 MiB/s)
+# Info:   (0): ---- bucket data ----
+size: 1 1.100000 (17.339533 MiB/s): 8
+size: 1 num: 8 average: 1.225000 (15.570193 MiB/s)
+size: 1048576, round 0: num: 4 average: 95.500000 us (10979.853403 MiB/s)
