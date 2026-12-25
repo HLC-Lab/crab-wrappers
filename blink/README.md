@@ -91,8 +91,8 @@ burst. The ones you will use most:
 | `-bldist <exp\|pareto\|lognormal>`, `-bpdist <exp\|pareto\|lognormal>` | draw the burst length or the pause at random with that mean; `-blshape` and `-bpshape` set the shape |
 
 CRAB fills the `msg_size` column of the results from the `-msgsize` value in the app's args. When
-the args have no `-msgsize`, it writes 0 even though Blink then runs with its default of 1024
-bytes, so always pass `-msgsize` explicitly.
+the args have no `-msgsize`, it writes 1024, the default Blink then runs with. `barrier_*`,
+`checker` and `null_dummy` have no message size, so CRAB writes 0 for them.
 
 `-h` also lists the flags of a single program. Upstream has them for `pairwise_*` (`-mode`,
 `-offset`), `ring_*` (`-rring`), `kpartners_nb` (`-k`), `stencil_2d_nb` (`-dimx`, `-periodic`)
