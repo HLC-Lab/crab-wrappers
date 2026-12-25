@@ -201,10 +201,44 @@ def test_netgauge_rows_carry_their_size():
     assert [(row["size"], row["Avg-Duration"]) for row in app.read_data()] == [(1, 1.2), (1, 1.3), (1048576, 95.5)]
 
 
-@pytest.mark.parametrize("args", ["-m mpi -x ebb -b 0", "-x ebb --buckets=0 -s 1-8"])
+@pytest.mark.parametrize("args", ["-s 1-8 -m mpi -x ebb -b 0 -r 2", "-x ebb --buckets=0 --rounds=2 -m mpi"])
 def test_netgauge_needs_no_summary_when_buckets_are_off(args):
-    text = _netgauge(1, [1.2, 1.3], summary=False) + _netgauge(8, [2.0], summary=False)
-    assert [row["size"] for row in _load(NETGAUGE, text, args).read_data()] == [1, 1, 8]
+    text = _netgauge(1, [1.2, 1.3], summary=False) + _netgauge(8, [2.0, 2.1], summary=False)
+    assert [row["size"] for row in _load(NETGAUGE, text, args).read_data()] == [1, 1, 8, 8]
+
+
+@pytest.mark.parametrize(
+    "args, rounds",
+    [
+        ("-m mpi -x ebb -b 0 -r 2", 1),
+        ("-m mpi -x ebb -b0 -r2", 3),
+        ("-m mpi -x ebb --buckets 0 --rounds 2", 1),
+        ("-m mpi -x ebb -b 0", 99),
+    ],
+    ids=["short", "too-many", "long", "default-is-100"],
+)
+def test_netgauge_without_a_summary_needs_every_round(args, rounds):
+    with pytest.raises(ValueError, match="round"):
+        _load(NETGAUGE, _netgauge(1, [1.2] * rounds, summary=False), args).read_data()
+
+
+def test_netgauge_without_a_summary_checks_the_rounds_of_every_size():
+    text = _netgauge(1, [1.2], summary=False) + _netgauge(8, [2.0, 2.1], summary=False)
+    with pytest.raises(ValueError, match="1 of 2 rounds of size 1"):
+        _load(NETGAUGE, text, "-x ebb -b 0 -r 2").read_data()
+
+
+def test_netgauge_runs_100_rounds_by_default():
+    text = _netgauge(1, [1.2] * 100, summary=False)
+    assert len(_load(NETGAUGE, text, "-m mpi -x ebb -b 0").read_data()) == 100
+
+
+@pytest.mark.parametrize("sizes", [[1, 1], [1, 8, 1, 8]], ids=["one-size", "sweep"])
+@pytest.mark.parametrize("summary", [True, False], ids=["summary", "no-summary"])
+def test_netgauge_refuses_a_repeated_block(sizes, summary):
+    text = "".join(_netgauge(size, [1.2], summary) for size in sizes)
+    with pytest.raises(ValueError, match="round"):
+        _load(NETGAUGE, text, "-x ebb -r 1" + ("" if summary else " -b 0")).read_data()
 
 
 @pytest.mark.parametrize(
