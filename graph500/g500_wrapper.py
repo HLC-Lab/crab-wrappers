@@ -1,3 +1,4 @@
+import math
 import os
 import re
 
@@ -62,18 +63,33 @@ class app(base):
         return os.path.join(stored, "graph500_reference_bfs")
 
     def read_data(self):
+        if "No results printed for invalid run" in self.stdout:
+            raise ValueError("graph500 validation failed: no results printed for an invalid run")
         # Each result line is "<label>:   <value>"; other lines (MPI or library messages) are ignored.
         found = {}
         for line in self.stdout.splitlines():
             match = re.match(r"\s*(\w+(?:\s+\w+)?):\s+(\S+)\s*$", line)
-            if match:
-                found[" ".join(match.group(1).split())] = match.group(2)
+            if not match:
+                continue
+            label = " ".join(match.group(1).split())
+            if label in found and label in LABELS.values():
+                raise ValueError(f"graph500 printed {label!r} more than once: the output of several runs?")
+            found[label] = match.group(2)
         missing = [label for label in LABELS.values() if label not in found]
         if missing:
-            if "No results printed for invalid run" in self.stdout:
-                raise ValueError("graph500 validation failed: no results printed for an invalid run")
             raise ValueError(f"graph500 output is missing: {', '.join(missing)} (the run did not finish?)")
-        return [{name: float(found[label]) for name, label in LABELS.items()}]
+        return [{name: self._seconds(label, found[label]) for name, label in LABELS.items()}]
+
+    def _seconds(self, label, text):
+        try:
+            value = float(text)
+        except ValueError:
+            value = math.nan
+        if math.isfinite(value) and value >= 0:
+            return value
+        # With SKIP_VALIDATION set, graph500 prints -1 for every validation time.
+        hint = " (is SKIP_VALIDATION set?)" if value == -1 and label.endswith("_validate") else ""
+        raise ValueError(f"graph500 printed {label}: {text}, which is not a time{hint}")
 
     def get_bench_name(self):
         return "Graph500"

@@ -1,5 +1,9 @@
+import os
 import re
+import sys
+sys.path.append(os.path.dirname(__file__))
 from crab.wrappers.base import base
+from _numbers import finite
 
 # "... runtime for each iteration = 0.123456 s" ("runtime per iteration" in the DLRM proxy).
 RUNTIME = re.compile(r"\bruntime (?:for each|per) iteration\s*=\s*(\S+)\s+s\b")
@@ -16,7 +20,7 @@ class dnnproxy(base):
         # Only rank 0 prints it: more lines mean the ranks did not join one MPI job.
         if len(values) > 1:
             raise ValueError(f"{len(values)} 'runtime ... iteration' lines in the output, expected 1")
-        return [{'avg-iteration-runtime': float(values[0])}]
+        return [{'avg-iteration-runtime': finite(values[0])}]
 
     def get_bench_input(self):
         return ""

@@ -54,6 +54,33 @@ def test_g500_names_a_missing_label(label):
         _load(G500, text).read_data()
 
 
+def test_g500_refuses_results_next_to_the_invalid_run_message():
+    text = _sample("graph500/samples/g500-synthetic") + "No results printed for invalid run.\n"
+    with pytest.raises(ValueError, match="validation failed"):
+        _load(G500, text).read_data()
+
+
+def test_g500_refuses_a_repeated_label():
+    text = _sample("graph500/samples/g500-synthetic") + "bfs min_time: 999\n"
+    with pytest.raises(ValueError, match="bfs min_time.*more than once"):
+        _load(G500, text).read_data()
+
+
+@pytest.mark.parametrize("value", ["nan", "-nan", "inf", "-0.5", "oops"])
+def test_g500_refuses_a_value_that_is_no_time(value):
+    text = _sample("graph500/samples/g500-synthetic").replace("0.0108", value)
+    with pytest.raises(ValueError, match="bfs median_time"):
+        _load(G500, text).read_data()
+
+
+def test_g500_names_skipped_validation():
+    # SKIP_VALIDATION makes graph500 report every validation time as -1.
+    lines = _sample("graph500/samples/g500-synthetic").splitlines()
+    text = "\n".join(l.split(":")[0] + ": -1" if "_validate:" in l else l for l in lines)
+    with pytest.raises(ValueError, match="SKIP_VALIDATION"):
+        _load(G500, text).read_data()
+
+
 # --- nccl-tests
 
 NCCL = ["others/nccl-allreduce.py", "others/nccl-alltoall.py", "others/nccl-sendrecv.py"]
@@ -83,6 +110,58 @@ def test_nccl_refuses_a_malformed_row_after_a_good_one(row):
         _load(NCCL[0], ROW.format("0", "0") + row).read_data()
 
 
+PLAIN = "#  size  count  type  redop  root  time  algbw  busbw  #wrong  time  algbw  busbw  #wrong"
+PER_ITERATION = PLAIN.replace("#wrong", "#wrong  i_min  i_max  i_p99  i_cv%")
+# `-I 1` adds the fastest, slowest and p99 iteration and their variation (%) after each group.
+PER_ITERATION_ROW = "1048576 262144 float sum -1 45.67 22.96 22.96 {} 43 47 46.5 {} 44.89 23.36 23.36 {} 42 47 46.5 1.5"
+
+
+@pytest.mark.parametrize("ok", ["0", "N/A"])
+@pytest.mark.parametrize("cv", ["0.00", "1.00"])
+def test_nccl_reads_the_per_iteration_layout(ok, cv):
+    text = f"{PER_ITERATION}\n{PER_ITERATION_ROW.format(ok, cv, ok)}\n"
+    assert _load(NCCL[0], text).read_data() == _load(NCCL[0], ROW.format("0", "0")).read_data()
+
+
+@pytest.mark.parametrize("wrong", [("3", "0"), ("0", "3")])
+def test_nccl_refuses_wrong_elements_in_the_per_iteration_layout(wrong):
+    text = f"{PER_ITERATION}\n{PER_ITERATION_ROW.format(wrong[0], 0, wrong[1])}\n"
+    with pytest.raises(ValueError, match="wrong elements"):
+        _load(NCCL[0], text).read_data()
+
+
+def test_nccl_reads_rows_with_a_timestamp():
+    text = f"{PLAIN}  timestamp\n" + ROW.format("0", "0").strip() + "  2026-12-25 10:00:00\n"
+    assert _load(NCCL[0], text).read_data() == _load(NCCL[0], ROW.format("0", "0")).read_data()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        PER_ITERATION_ROW.format(0, 0, 0),
+        f"{PLAIN}\n{PER_ITERATION_ROW.format(0, 0, 0)}",
+        f"{PER_ITERATION}\n{ROW.format(0, 0)}",
+        f"{PLAIN}\n{ROW.format(0, 0).strip()} 7",
+    ],
+    ids=["no-header", "header-without-the-columns", "row-without-the-columns", "extra-column"],
+)
+def test_nccl_refuses_a_row_that_does_not_fit_its_header(text):
+    with pytest.raises(ValueError, match="malformed"):
+        _load(NCCL[0], text).read_data()
+
+
+def test_nccl_refuses_a_header_it_does_not_know():
+    text = f"{PLAIN.replace('busbw', 'speed')}\n{ROW.format(0, 0)}"
+    with pytest.raises(ValueError, match="header"):
+        _load(NCCL[0], text).read_data()
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_nccl_refuses_a_value_that_is_not_finite(value):
+    with pytest.raises(ValueError, match="malformed"):
+        _load(NCCL[0], ROW.format("0", "0").replace("23.36", value, 1)).read_data()
+
+
 # --- dnn-proxies and netgauge
 
 GPT3 = "GPT-3 DP-MP-PP runtime for each iteration = 1.5 s\n"
@@ -98,11 +177,56 @@ def test_dnn_proxy_refuses_several_runtimes():
         _load("others/dnn-proxies-gpt3.py", GPT3 * 2).read_data()
 
 
-def test_netgauge_reads_every_round_without_header_or_buckets():
-    lines = _sample("others/samples/netgauge-synthetic").splitlines(True)
-    rounds = "".join(line for line in lines if "round" in line)
-    assert len(_load("others/netgauge.py", rounds).read_data()) == 3
-    assert _load("others/netgauge.py", rounds).read_data() == _load("others/netgauge.py", "".join(lines)).read_data()
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_dnn_proxy_refuses_a_value_that_is_not_finite(value):
+    with pytest.raises(ValueError, match="finite"):
+        _load("others/dnn-proxies-gpt3.py", GPT3.replace("1.5", value)).read_data()
+
+
+NETGAUGE = "others/netgauge.py"
+
+
+def _netgauge(size, times, summary=True, ranks=4):
+    """What ptrn_ebb.cpp prints for one message size."""
+    lines = [f"size: {size}, round {i}: num: {ranks} average: {t} us (1.0 MiB/s)" for i, t in enumerate(times)]
+    if summary:
+        lines.append(f"size: {size} 1.0 (1.0 MiB/s): {ranks * len(times)}")
+        lines.append(f"size: {size} num: {ranks * len(times)} average: 1.0 (1.0 MiB/s)")
+    return "\n".join(lines) + "\n"
+
+
+def test_netgauge_rows_carry_their_size():
+    app = _load(NETGAUGE, _netgauge(1, [1.2, 1.3]) + _netgauge(1048576, [95.5]))
+    assert app.keys == ["size"]
+    assert [(row["size"], row["Avg-Duration"]) for row in app.read_data()] == [(1, 1.2), (1, 1.3), (1048576, 95.5)]
+
+
+@pytest.mark.parametrize("args", ["-m mpi -x ebb -b 0", "-x ebb --buckets=0 -s 1-8"])
+def test_netgauge_needs_no_summary_when_buckets_are_off(args):
+    text = _netgauge(1, [1.2, 1.3], summary=False) + _netgauge(8, [2.0], summary=False)
+    assert [row["size"] for row in _load(NETGAUGE, text, args).read_data()] == [1, 1, 8]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _netgauge(1, [1.2, 1.3], summary=False),
+        _netgauge(1, [1.2], summary=False) + _netgauge(8, [2.0]),
+        _netgauge(1, [1.2, 1.3, 1.4]).replace("size: 1, round 1: num: 4 average: 1.3 us (1.0 MiB/s)\n", ""),
+        _netgauge(1, [1.2, 1.3]).replace("num: 8", "num: 12"),
+        _netgauge(1, [1.2], summary=False) * 2,
+    ],
+    ids=["cut-off", "size-cut-off", "lost-round", "fewer-rounds-than-the-summary", "printed-twice"],
+)
+def test_netgauge_refuses_missing_or_repeated_rounds(text):
+    with pytest.raises(ValueError, match="round"):
+        _load(NETGAUGE, text).read_data()
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_netgauge_refuses_a_value_that_is_not_finite(value):
+    with pytest.raises(ValueError, match="finite"):
+        _load(NETGAUGE, _netgauge(1, [1.2, value])).read_data()
 
 
 # --- ib_send_lat
@@ -156,6 +280,20 @@ def test_ib_send_lat_refuses_a_malformed_sample(ib):
     text = "#, usec\n1, 1.0\n2 oops\n"
     with pytest.raises(ValueError, match="malformed"):
         ib(text, text).read_data()
+
+
+@pytest.mark.parametrize("ids", [(11, 13), (12, 13), (1, 2), (12, 11)])
+def test_ib_send_lat_refuses_samples_out_of_sequence(ib, ids):
+    # perftest numbers the samples 1, 2, 3...: with a lost line the devices would not line up.
+    good = _ib_file([1.0] * 12)
+    bad = good.replace("11, 1.0\n12, 1.0\n", f"{ids[0]}, 1.0\n{ids[1]}, 1.0\n")
+    with pytest.raises(ValueError, match="ib_send_lat1: sample"):
+        ib(good, bad).read_data()
+
+
+def test_ib_send_lat_refuses_a_value_that_is_not_finite(ib):
+    with pytest.raises(ValueError, match="finite"):
+        ib(_ib_file([1.0] * 12), _ib_file([1.0] * 11 + ["nan"])).read_data()
 
 
 @pytest.mark.parametrize("failing", [None, "mlx5_0", "mlx5_1"])

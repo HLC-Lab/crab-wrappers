@@ -1,7 +1,10 @@
 import os
 import re
 import shlex
+import sys
+sys.path.append(os.path.dirname(__file__))
 from crab.wrappers.base import base, sizeof_fmt
+from _numbers import finite
 
 # First TCP port for the per-device connections; device i uses FIRST_PORT + i.
 FIRST_PORT = 18515
@@ -61,10 +64,13 @@ class app(base):
                 elif line.startswith("---"):
                     started = False
                 elif started and line:
-                    match = re.fullmatch(r"\d+,\s*(\S+)", line)
+                    match = re.fullmatch(r"(\d+),\s*(\S+)", line)
                     if not match:
                         raise ValueError(f"{name}: malformed sample line {line!r}")
-                    values.append(float(match.group(1)))
+                    # Numbered 1, 2, 3...: a lost one would shift this device against the others.
+                    if int(match.group(1)) != len(values) + 1:
+                        raise ValueError(f"{name}: sample {match.group(1)} found, expected sample {len(values) + 1}")
+                    values.append(finite(match.group(2)))
         if len(values) <= WARMUP:
             raise ValueError(f"{name} has {len(values)} samples, expected more than {WARMUP} (the run did not finish?)")
         return values[WARMUP:]
